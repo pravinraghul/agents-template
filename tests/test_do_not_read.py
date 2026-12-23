@@ -1,0 +1,97 @@
+"""Tests for the do-not-read hook. Run: python3 -m pytest tests"""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+RULES = "private/\ndocs/internal/\n*.pem\n"
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "my project"
+    (root / ".claude/hooks").mkdir(parents=True)
+    shutil.copy(REPO / ".claude/hooks/do_not_read.py", root / ".claude/hooks")
+    for name in ("private/a.txt", "sub/private/b.txt", "docs/internal/c.md", "docs/open.md", "src/main.c", "key.pem"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("text")
+    (root / "link").symlink_to(root / "private")
+    return root
+
+
+def run(root, tool, **tool_input):
+    event = {"tool_name": tool, "tool_input": tool_input, "cwd": str(root)}
+    result = subprocess.run([sys.executable, root / ".claude/hooks/do_not_read.py"],
+                            input=json.dumps(event), capture_output=True, text=True, check=True)
+    return "deny" if '"deny"' in result.stdout else result.stdout
+
+
+def test_shipped_list_is_empty_and_blocks_nothing(project):
+    shutil.copy(REPO / ".claude/do-not-read.txt", project / ".claude")
+    assert run(project, "Read", file_path=str(project / "private/a.txt")) == ""
+    assert run(project, "Bash", command="grep -r text .") == ""
+
+
+def test_missing_list_blocks_nothing(project):
+    assert run(project, "Read", file_path=str(project / "private/a.txt")) == ""
+
+
+DENIED = [
+    ("Read", {"file_path": "private/a.txt"}),
+    ("Read", {"file_path": "sub/private/b.txt"}),
+    ("Read", {"file_path": "src/../private/a.txt"}),
+    ("Read", {"file_path": "PRIVATE/a.txt"}),
+    ("Read", {"file_path": "link/a.txt"}),
+    ("Read", {"file_path": "docs/internal/c.md"}),
+    ("Read", {"file_path": "key.pem"}),
+    ("Glob", {"pattern": "private/*"}),
+    ("Glob", {"pattern": "**/*.pem"}),
+    ("Grep", {"pattern": "text", "path": "private"}),
+    ("Grep", {"pattern": "text"}),
+    ("Bash", {"command": "cat private/a.txt"}),
+    ("Bash", {"command": "cat pri*/a.txt"}),
+    ("Bash", {"command": "cd private && cat a.txt"}),
+    ("Bash", {"command": "python3 -c \"print(open('private/a.txt').read())\""}),
+    ("Bash", {"command": "grep -rn text ."}),
+    ("Bash", {"command": "rg text"}),
+    ("Bash", {"command": "grep -r --exclude-dir=private text ."}),
+]
+ALLOWED = [
+    ("Read", {"file_path": "docs/open.md"}),
+    ("Read", {"file_path": "src/main.c"}),
+    ("Glob", {"pattern": "src/*.c"}),
+    ("Grep", {"pattern": "text", "path": "src"}),
+    ("Bash", {"command": "git commit -m 'update src/main.c'"}),
+    ("Bash", {"command": "grep -rn text src"}),
+    ("Bash", {"command": "cat docs/open.md | grep text"}),
+    ("Bash", {"command": "grep -r --exclude-dir=private --exclude-dir=docs/internal --exclude=*.pem text ."}),
+]
+
+
+@pytest.mark.parametrize("tool, tool_input", DENIED)
+def test_denied(project, tool, tool_input):
+    (project / ".claude/do-not-read.txt").write_text(RULES)
+    assert run(project, tool, **tool_input) == "deny"
+
+
+@pytest.mark.parametrize("tool, tool_input", ALLOWED)
+def test_allowed(project, tool, tool_input):
+    (project / ".claude/do-not-read.txt").write_text(RULES)
+    assert run(project, tool, **tool_input) == ""
+
+
+def test_absolute_rule_outside_the_project(project, tmp_path):
+    (tmp_path / "lab").mkdir()
+    (tmp_path / "lab/k.txt").write_text("text")
+    (project / ".claude/do-not-read.txt").write_text(f"{tmp_path}/lab/\n")
+    assert run(project, "Read", file_path=str(tmp_path / "lab/k.txt")) == "deny"
+    assert run(project, "Read", file_path="private/a.txt") == ""
+
+
+def test_broken_input_fails_so_that_onfailure_blocks(project):
+    result = subprocess.run([sys.executable, project / ".claude/hooks/do_not_read.py"], input="", text=True, capture_output=True)
+    assert result.returncode != 0
