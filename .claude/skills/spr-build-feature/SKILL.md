@@ -1,5 +1,5 @@
 ---
-name: build-feature
+name: spr-build-feature
 description: Use when adding or changing a feature, writing or changing system test scripts, or fixing a bug in this repository, before any code is written.
 argument-hint: "[feature, ticket or bug]"
 ---
@@ -8,7 +8,7 @@ argument-hint: "[feature, ticket or bug]"
 
 Task: $ARGUMENTS
 
-Run the steps in order. Load each skill when its step starts, not before. When a skill's own text names a next step or a skill that is not in this list, come back here instead.
+Run the steps in order. Load each skill when its step starts, not before. When a skill's own text names a next step or a skill that is not in this list, come back here instead. If a skill or agent named here is listed with the prefix `spr:`, use that one, even if another one has the same short name.
 
 ## Pick the route
 
@@ -18,7 +18,7 @@ Run the steps in order. Load each skill when its step starts, not before. When a
 - **Document only:** do steps 7 and 8.
 - **Anything else:** do every step.
 
-State the route in one line, then start. If the test command in `CLAUDE.md` is blank, find it in the repository and fill it in.
+State the route in one line, then start. If the test command in `CLAUDE.md` is blank or missing, find it in the repository and fill it in.
 
 ## Steps
 

@@ -1,5 +1,5 @@
 ---
-name: triage-failures
+name: spr-triage-failures
 description: Use when a test run, nightly run or log has several failures and the user wants to know the causes and what to do first.
 argument-hint: "[log file or folder]"
 disable-model-invocation: true

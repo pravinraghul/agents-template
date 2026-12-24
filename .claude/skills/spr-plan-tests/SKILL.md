@@ -1,5 +1,5 @@
 ---
-name: plan-tests
+name: spr-plan-tests
 description: Use when the user wants a system test plan, a list of test cases, or the tests that are missing for a feature or requirement list.
 argument-hint: "[feature, requirements file or folder]"
 disable-model-invocation: true
@@ -22,4 +22,4 @@ Save the plan as `docs/test-plans/<subject>.md` with these parts:
 - **Pass rule:** when the whole plan passes, and what stops the run.
 - **Open questions:** requirements that cannot be tested as written.
 
-Reply with the path, the number of tests by state, and the open questions. After the user agrees, write the scripts with `build-feature`, one group of tests at a time.
+Reply with the path, the number of tests by state, and the open questions. After the user agrees, write the scripts with `spr-build-feature`, one group of tests at a time.

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "spr",
+  "description": "The spr plugin",
+  "owner": { "name": "pravinraghul" },
+  "plugins": [
+    {
+      "name": "spr",
+      "source": "./",
+      "description": "Commands to build, review, test and document code with few tokens"
+    }
+  ]
+}

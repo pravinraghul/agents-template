@@ -1,5 +1,5 @@
 ---
-name: write-document
+name: spr-write-document
 description: Use when the user wants one document written or updated, such as a test report, test procedure, bug report, release note or design note.
 argument-hint: "[kind of document and what it is about]"
 disable-model-invocation: true
@@ -8,6 +8,8 @@ disable-model-invocation: true
 # Write one document
 
 Document: $ARGUMENTS
+
+If a skill or agent named here is listed with the prefix `spr:`, use that one, even if another one has the same short name.
 
 1. Pick the kind and collect its sources. Ask only for a source that you cannot find.
 

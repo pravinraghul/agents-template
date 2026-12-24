@@ -1,5 +1,5 @@
 ---
-name: document-codebase
+name: spr-document-codebase
 description: Use when the user wants documentation built or refreshed for an existing codebase.
 argument-hint: "[folder, or empty for everything]"
 disable-model-invocation: true
@@ -8,6 +8,8 @@ disable-model-invocation: true
 # Document an existing codebase
 
 Target: $ARGUMENTS (the whole repository if empty)
+
+If a skill or agent named here is listed with the prefix `spr:`, use that one, even if another one has the same short name.
 
 1. **List.** Find the documents that exist. Compare them with this set, and tell the user in one line which you will create, update or leave out:
    - `README.md`: what it does, how to install, run and test it.

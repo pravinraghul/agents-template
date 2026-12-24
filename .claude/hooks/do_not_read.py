@@ -13,9 +13,9 @@ import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
-CLAUDE_DIR = Path(__file__).resolve().parent.parent
-ROOT = CLAUDE_DIR.parent
-LIST = CLAUDE_DIR / "do-not-read.txt"
+# As a plugin, this file is outside the project, so Claude Code's variable names the project.
+ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).parents[2]).resolve()
+LIST = ROOT / ".claude/do-not-read.txt"
 
 EXCLUSION = re.compile(r"""--(?:exclude|ignore)(?:-dir)?[= ]\S+|(?:-g|--glob)[= ]?['"]?!\S+|:!\S+|-not\s+-path\s+\S+""")
 SEARCH = re.compile(r"\b(rg|ag|ack)\b|\bgit\s+grep\b|\bgrep\b[^|;&]*\s(-\w*[rR]|--(dereference-)?recursive)|"
