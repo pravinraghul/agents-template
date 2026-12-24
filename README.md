@@ -1,6 +1,6 @@
 # agents-template
 
-A Claude Code setup that takes a feature from analysis to a reviewed document with one command: `/build-feature <task>`. It loads each skill only when its step starts, which keeps token use low.
+A Claude Code setup for building, reviewing, testing and documenting code with slash commands. It works for a new project and for an existing codebase. Each skill loads only when its step starts, which keeps token use low.
 
 ## Start
 
@@ -13,11 +13,29 @@ claude
 ```
 
 - Accept the folder trust question. Claude Code runs the do-not-read hook only in a trusted folder.
-- Type `/build-feature` and describe the feature, bug or test script.
+- Type one of the commands below.
 - To use the setup in another project, copy `.claude/` and `CLAUDE.md` there. If that project already has either one, merge them by hand.
 - Fill in "Project facts" in `CLAUDE.md`.
 
-## Workflow
+## Commands
+
+| You want to | Command | Result |
+| --- | --- | --- |
+| Add a feature, fix a bug or write test scripts | `/build-feature <task>` | tested, reviewed code |
+| Find problems and code you do not need | `/review-codebase [folder]` | numbered findings, checked in a temporary copy |
+| See if code and tests match the requirements | `/check-requirements [file]` | table of met, not met and untested requirements |
+| Plan system tests, or find the missing ones | `/plan-tests [feature or file]` | plan in `docs/test-plans/` |
+| Find the causes behind a failed test run | `/triage-failures [log]` | failures grouped by cause, with bug report text |
+| Document an existing codebase | `/document-codebase [folder]` | README, architecture and reference pages |
+| Write one report, procedure, bug report or note | `/write-document <what>` | document checked against the code and logs |
+
+For an existing codebase, start with `/document-codebase`, then `/review-codebase` and `/check-requirements`. Fix the findings you choose with `/build-feature`.
+
+- Only `/build-feature` can start by itself. The other six use no tokens until you type them.
+- `/check-requirements` and `/triage-failures` run in a separate context on the Sonnet model, so long files and logs stay out of your conversation.
+- Claude Code already has commands for other jobs: `/code-review` and `/simplify` for a change, `/security-review`, `/plan`, and `/ship` for commits and pull requests. This repository does not repeat them.
+
+## How `/build-feature` works
 
 | Step | Runs | Source |
 | --- | --- | --- |
@@ -51,5 +69,5 @@ Turn off the Superpowers, Ponytail and P-stack plugins in projects that use this
 The copied skills are unchanged and MIT licensed. The licence texts are in `.claude/third-party-licenses/`.
 
 - [Superpowers](https://github.com/obra/superpowers) 7.1.0: `brainstorming`, `test-driven-development`, `systematic-debugging`
-- [Ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0: `ponytail`, `ponytail-review`
+- [Ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0: `ponytail`, `ponytail-review`, `ponytail-audit`
 - [P-stack for Claude Code](https://github.com/michael-denyer/pstack-claude) 1.0.1, a port of Lauren Tan's P-stack: `blast-radius`, `technical-writing`, `unslop`
