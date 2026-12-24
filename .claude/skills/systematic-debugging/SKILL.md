@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-description: Use only for step 4 of spr-build-feature, or when the user names it.
+description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
 ---
 
 # Systematic Debugging

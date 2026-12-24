@@ -1,5 +1,5 @@
 ---
-name: spr-check-requirements
+name: check-requirements
 description: Use when the user wants to know whether existing code and tests match a requirement list, specification or ticket.
 argument-hint: "[requirements file, or the requirement text]"
 disable-model-invocation: true

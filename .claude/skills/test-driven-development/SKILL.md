@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use only for step 2 of spr-build-feature, or when the user names it.
+description: Use when implementing any feature or bugfix, before writing implementation code
 ---
 
 # Test-Driven Development (TDD)

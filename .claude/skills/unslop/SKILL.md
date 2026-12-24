@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Use only for agent doc-writer, or when the user names it.
+description: Cut AI tells from any writing.
 ---
 
 # Unslop
