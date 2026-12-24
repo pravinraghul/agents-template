@@ -32,9 +32,9 @@ def run(root, tool, **tool_input):
     return "deny" if '"deny"' in result.stdout else result.stdout
 
 
-def run_plugin(root, file_path, path=os.environ["PATH"]):
-    """Run the hook command from plugin.json, as Claude Code does for an installed plugin."""
-    group = json.loads((REPO / ".claude-plugin/plugin.json").read_text())["hooks"]["PreToolUse"][0]
+def run_command(root, file_path, config=".claude-plugin/plugin.json", path=os.environ["PATH"]):
+    """Run the hook command of a config file as Claude Code does."""
+    group = json.loads((REPO / config).read_text())["hooks"]["PreToolUse"][0]
     event = {"tool_name": "Read", "tool_input": {"file_path": str(file_path)}, "cwd": str(root)}
     env = {"PATH": path, "CLAUDE_PROJECT_DIR": str(root), "CLAUDE_PLUGIN_ROOT": str(REPO)}
     return subprocess.run(["/bin/sh", "-c", group["hooks"][0]["command"]],
@@ -111,14 +111,24 @@ def test_broken_input_fails_so_that_onfailure_blocks(project):
 def test_plugin_uses_the_list_of_the_project(project):
     shutil.rmtree(project / ".claude/hooks")
     (project / ".claude/do-not-read.txt").write_text(RULES)
-    assert '"deny"' in run_plugin(project, project / "private/a.txt").stdout
-    allowed = run_plugin(project, project / "src/main.c")
+    assert '"deny"' in run_command(project, project / "private/a.txt").stdout
+    allowed = run_command(project, project / "src/main.c")
     assert (allowed.returncode, allowed.stdout) == (0, "")
 
 
 def test_plugin_needs_no_python_in_a_project_without_a_list(project):
-    result = run_plugin(project, project / "private/a.txt", path="/nonexistent")
+    result = run_command(project, project / "private/a.txt", path="/nonexistent")
     assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_plugin_fails_when_there_is_a_list_but_no_python(project):
+    (project / ".claude/do-not-read.txt").write_text(RULES)
+    assert run_command(project, project / "src/main.c", path="/nonexistent").returncode != 0
+
+
+def test_copied_setup_command_blocks_a_listed_file(project):
+    (project / ".claude/do-not-read.txt").write_text(RULES)
+    assert '"deny"' in run_command(project, project / "private/a.txt", config=".claude/settings.json").stdout
 
 
 def test_plugin_and_copied_setup_watch_the_same_tools():

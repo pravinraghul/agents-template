@@ -4,7 +4,7 @@ A Claude Code setup for building, reviewing, testing and documenting code with s
 
 ## Install
 
-You need Claude Code 2.1.295 or later and Python 3.9 or later. In Claude Code, run:
+You need Claude Code 2.1.295 or later and Python 3.9 or later. On Windows you also need Git Bash, because the hook command does not run in PowerShell. In Claude Code, run:
 
 ```
 /plugin install spr --marketplace pravinraghul/agents-template
@@ -13,7 +13,7 @@ You need Claude Code 2.1.295 or later and Python 3.9 or later. In Claude Code, r
 Then open your project, new or existing, and run `/spr-setup-project` once. It adds the project's test commands to `CLAUDE.md` and creates an empty `.claude/do-not-read.txt`. It keeps what your files already contain.
 
 - To get a newer version, run `claude plugin marketplace update spr` and then `claude plugin update spr@spr` in your shell.
-- To use the setup without a plugin, copy `.claude/` and `CLAUDE.md` into the project and accept the folder trust question. Do not use both ways in one project, because each command would appear twice.
+- To use the setup without a plugin, copy `.claude/` and `CLAUDE.md` into the project and accept the folder trust question. If the project already has either one, merge them by hand. Do not use both ways in one project, because each command would appear twice.
 
 ## Commands
 
@@ -67,7 +67,7 @@ Turn off the Superpowers, Ponytail and P-stack plugins in projects that use this
 
 ## Copied skills
 
-The copied skills are MIT licensed. Only their `description` lines are changed, so that they stay short and do not start by themselves. The licence texts are in `.claude/third-party-licenses/`.
+The copied skills are MIT licensed. Only their `description` lines are changed, so that they stay short and tell Claude not to start them outside these commands. The licence texts are in `.claude/third-party-licenses/`.
 
 - [Superpowers](https://github.com/obra/superpowers) 7.1.0: `brainstorming`, `test-driven-development`, `systematic-debugging`
 - [Ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0: `ponytail`, `ponytail-review`, `ponytail-audit`
