@@ -1,4 +1,4 @@
-"""Tests for the hard blocks: Claude Code hooks, git hooks, Codex rules and the install script.
+"""Tests for the plugin: its hooks, manifests, skills and agents, the git hooks and the setup script.
 
 Run: python3 -m pytest tests
 """
@@ -9,13 +9,12 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-HOOKS = REPO / ".claude/hooks"
+HOOKS = REPO / "hooks"
 
 
 def run_hook(name, event, cwd=REPO, env=None):
@@ -182,31 +181,42 @@ def test_missing_test_script_allows_stop(project):
 
 # --- settings.json and the rules reminder ---------------------------------------------------------
 
-def test_settings_wire_every_hook_to_an_existing_file():
-    settings = json.loads((REPO / ".claude/settings.json").read_text())
-    commands = [h["command"] for event in settings["hooks"].values() for group in event for h in group["hooks"]]
-    assert {e for e in settings["hooks"]} >= {"PreToolUse", "Stop", "UserPromptSubmit"}
-    for command in commands:
-        for word in shlex.split(command.replace("${CLAUDE_PROJECT_DIR}", str(REPO))):
-            if word.startswith(str(REPO)):
-                assert Path(word).exists(), word
+def test_hooks_file_wires_three_hooks_to_existing_scripts():
+    hooks = json.loads((REPO / "hooks/hooks.json").read_text())["hooks"]
+    assert set(hooks) == {"PreToolUse", "Stop", "UserPromptSubmit"}
+    for event in hooks.values():
+        for group in event:
+            for hook in group["hooks"]:
+                for word in shlex.split(hook["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(REPO))):
+                    if word.startswith(str(REPO)):
+                        assert Path(word).exists(), word
+
+
+def test_settings_template_denies_push():
+    settings = json.loads((REPO / "templates/settings.json").read_text())
     assert "Bash(git push:*)" in settings["permissions"]["deny"]
 
 
+def test_manifests_point_at_this_plugin():
+    plugin = json.loads((REPO / ".claude-plugin/plugin.json").read_text())
+    market = json.loads((REPO / ".claude-plugin/marketplace.json").read_text())
+    assert [(p["name"], p["source"]) for p in market["plugins"]] == [(plugin["name"], "./")]
+
+
 def test_rules_reminder_is_short():
-    lines = [l for l in (REPO / ".claude/rules-reminder.md").read_text().splitlines() if l.startswith("- ")]
+    lines = [l for l in (REPO / "hooks/rules-reminder.md").read_text().splitlines() if l.startswith("- ")]
     assert len(lines) == 5
 
 
-def test_rules_files_stay_under_100_lines():
-    for name in ("CLAUDE.md", "AGENTS.md"):
+def test_rules_stay_under_100_lines():
+    for name in ("templates/CLAUDE.md", "skills/workflow/SKILL.md"):
         assert len((REPO / name).read_text().splitlines()) < 100, name
 
 
 # --- git hooks ------------------------------------------------------------------------------------
 
 def test_pre_push_refuses_unless_allowed(project):
-    hook = REPO / ".githooks/pre-push"
+    hook = REPO / "templates/githooks/pre-push"
     assert subprocess.run(["sh", hook], cwd=project, capture_output=True,
                           env={**os.environ, "ALLOW_PUSH": ""}).returncode == 1
     assert subprocess.run(["sh", hook], cwd=project, capture_output=True,
@@ -214,7 +224,7 @@ def test_pre_push_refuses_unless_allowed(project):
 
 
 def test_pre_commit_runs_the_tests(project):
-    shutil.copytree(REPO / ".githooks", project / ".githooks")
+    shutil.copytree(REPO / "templates/githooks", project / ".githooks")
     hook = project / ".githooks/pre-commit"
     set_tests(project, 1)
     assert subprocess.run(["sh", hook], cwd=project, capture_output=True).returncode == 1
@@ -222,99 +232,45 @@ def test_pre_commit_runs_the_tests(project):
     assert subprocess.run(["sh", hook], cwd=project, capture_output=True).returncode == 0
 
 
-# --- Codex config and rules -----------------------------------------------------------------------
-
-def test_codex_config_parses():
-    config = tomllib.loads((REPO / ".codex/config.toml").read_text())
-    assert config["approval_policy"] == "on-request"
-    assert config["sandbox_mode"] == "workspace-write"
-
-
-def test_codex_rules_examples_match_their_patterns():
-    """Load the .rules file as Python and check each rule's match and not_match examples."""
-    rules = []
-
-    def prefix_rule(pattern, decision="allow", justification="", match=(), not_match=()):
-        rules.append((pattern, decision, match, not_match))
-
-    def matches(pattern, command):
-        words = shlex.split(command)
-        if len(words) < len(pattern):
-            return False
-        return all(w in (p if isinstance(p, list) else [p]) for p, w in zip(pattern, words))
-
-    exec((REPO / ".codex/rules/default.rules").read_text(), {"prefix_rule": prefix_rule})
-    assert rules
-    for pattern, decision, match, not_match in rules:
-        assert decision in ("allow", "prompt", "forbidden")
-        assert match, pattern
-        for command in match:
-            assert matches(pattern, command), (pattern, command)
-        for command in not_match:
-            assert not matches(pattern, command), (pattern, command)
-
-
 # --- skills and install ---------------------------------------------------------------------------
 
-def same_tree(a, b):
-    cmp = filecmp.dircmp(a, b)
-    return not (cmp.left_only or cmp.right_only or cmp.diff_files or cmp.funny_files) and all(
-        same_tree(a / d, b / d) for d in cmp.common_dirs)
-
-
-def test_codex_skills_are_the_same_copies_as_claude_skills():
-    for skill in (REPO / ".agents/skills").iterdir():
-        assert same_tree(skill, REPO / ".claude/skills" / skill.name), skill.name
-    assert same_tree(REPO / ".agents/third-party-licenses", REPO / ".claude/third-party-licenses")
-
-
-def test_install_copies_both_setups_and_keeps_existing_files(project):
-    (project / "CLAUDE.md").write_text("mine")
-    result = subprocess.run(["bash", REPO / "scripts/install.sh", str(project)], capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-    assert (project / "CLAUDE.md").read_text() == "mine"
-    assert "CLAUDE.md" in result.stdout
-    for path in (".claude/settings.json", ".claude/skills/ponytail/SKILL.md", ".agents/skills/ponytail/SKILL.md",
-                 ".codex/config.toml", "AGENTS.md", ".githooks/pre-push", "PROGRESS.md", "run_tests.sh"):
-        assert (project / path).exists(), path
-    assert not (project / "tests/test_guard_hooks.py").exists()
-    hooks_path = subprocess.run(["git", "config", "core.hooksPath"], cwd=project, capture_output=True, text=True)
-    assert hooks_path.stdout.strip() == ".githooks"
-    assert subprocess.run(["sh", "run_tests.sh"], cwd=project, capture_output=True).returncode == 1
-
-
-def test_install_codex_only_leaves_claude_out(project):
-    result = subprocess.run(["bash", REPO / "scripts/install.sh", str(project), "--codex"],
-                            capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-    assert (project / "AGENTS.md").exists() and not (project / ".claude").exists()
-
-
-def install(*args):
-    return subprocess.run(["bash", REPO / "scripts/install.sh", *map(str, args)], capture_output=True, text=True)
+def setup(*args):
+    return subprocess.run(["bash", REPO / "scripts/setup-project.sh", *map(str, args)], capture_output=True, text=True)
 
 
 def hooks_path(root):
     return subprocess.run(["git", "config", "core.hooksPath"], cwd=root, capture_output=True, text=True).stdout.strip()
 
 
-def test_second_install_lists_no_kept_files(project):
-    install(project)
-    result = install(project)
+def test_setup_adds_project_files_and_keeps_existing_ones(project):
+    (project / "CLAUDE.md").write_text("mine")
+    result = setup(project)
+    assert result.returncode == 0, result.stderr
+    assert (project / "CLAUDE.md").read_text() == "mine" and "CLAUDE.md" in result.stdout
+    for path in (".claude/settings.json", ".githooks/pre-push", ".githooks/pre-commit", "PROGRESS.md",
+                 "HANDOFF.md", "docs/plans/README.md", "run_tests.sh"):
+        assert (project / path).exists(), path
+    assert hooks_path(project) == ".githooks"
+    assert subprocess.run(["sh", "run_tests.sh"], cwd=project, capture_output=True).returncode == 1
+
+
+def test_second_setup_lists_no_kept_files(project):
+    setup(project)
+    result = setup(project)
     assert result.returncode == 0 and "Kept" not in result.stdout
 
 
-def test_install_keeps_an_existing_hooks_path(project):
+def test_setup_keeps_an_existing_hooks_path(project):
     subprocess.run(["git", "config", "core.hooksPath", ".husky"], cwd=project, check=True)
-    result = install(project)
+    result = setup(project)
     assert hooks_path(project) == ".husky"
     assert "NOT on" in result.stdout
 
 
-def test_install_in_a_subfolder_points_git_at_its_hooks(project):
+def test_setup_in_a_subfolder_points_git_at_its_hooks(project):
     sub = project / "fw"
     sub.mkdir()
-    install(sub)
+    setup(sub)
     assert hooks_path(project) == "fw/.githooks"
     (sub / "run_tests.sh").write_text("exit 0\n")
     assert subprocess.run(["sh", project / "fw/.githooks/pre-commit"], cwd=project).returncode == 0
@@ -325,23 +281,20 @@ EXPECTED_SKILLS = {"brainstorming", "writing-plans", "test-driven-development", 
                    "blast-radius", "principle-prove-it-works", "technical-writing", "unslop", "wizard"}
 
 
-def test_both_trees_hold_exactly_the_chosen_skills():
-    assert {p.name for p in (REPO / ".agents/skills").iterdir()} == EXPECTED_SKILLS
-    assert {p.name for p in (REPO / ".claude/skills").iterdir()} == EXPECTED_SKILLS
+def test_plugin_holds_exactly_the_chosen_skills_and_agents():
+    assert {p.name for p in (REPO / "skills").iterdir()} == EXPECTED_SKILLS | {"workflow"}
+    assert {p.stem for p in (REPO / "agents").glob("*.md")} == {"mapper", "implementer", "tester", "reviewer"}
 
 
-def test_every_skill_and_agent_named_in_the_rules_files_exists():
+def test_workflow_table_and_agent_skills_name_real_skills():
     import re
-    agents = {p.stem for p in (REPO / ".claude/agents").glob("*.md")}
-    for name, tree in (("CLAUDE.md", ".claude/skills"), ("AGENTS.md", ".agents/skills")):
-        text = (REPO / name).read_text()
-        table = set(re.findall(r"^\| [^|]+ \| `([\w-]+)`", text, re.M))
-        assert table == EXPECTED_SKILLS, name
-        for skill in table:
-            assert (REPO / tree / skill / "SKILL.md").exists()
-    assert agents == {"mapper", "implementer", "tester", "reviewer"}
-    named = set(re.findall(r"`(mapper|implementer|tester|reviewer|[a-z]+-?[a-z]*er)`", (REPO / "CLAUDE.md").read_text()))
-    assert named <= agents, named - agents
+    text = (REPO / "skills/workflow/SKILL.md").read_text()
+    assert set(re.findall(r"^\| [^|]+ \| `([\w-]+)`", text, re.M)) == EXPECTED_SKILLS
+    for agent in (REPO / "agents").glob("*.md"):
+        line = re.search(r"^skills: (.*)$", agent.read_text(), re.M).group(1)
+        for name in line.split(", "):
+            plugin, skill = name.split(":")
+            assert plugin == "agent-workflow" and skill in EXPECTED_SKILLS, (agent.name, name)
 
 
 def test_stop_skips_the_tests_when_nothing_changed_since_they_passed(project):

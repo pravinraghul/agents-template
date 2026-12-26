@@ -1,8 +1,0 @@
-# Codex settings for this project. Codex reads this file only after you trust the project.
-# Copy the lines to ~/.codex/config.toml to use them everywhere.
-
-approval_policy = "on-request"     # ask before anything outside the sandbox
-sandbox_mode = "workspace-write"   # write only inside this repository
-
-[sandbox_workspace_write]
-network_access = false             # no network unless you approve it
