@@ -1,0 +1,58 @@
+# Commands that Codex must never run, or must ask about first.
+# Codex loads this file from <repo>/.codex/rules/ when the project is trusted.
+# A pattern matches the start of a command, word by word.
+
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "forbidden",
+    justification = "The user pushes. Tell them what you wanted to push.",
+    match = ["git push", "git push --force origin main"],
+    not_match = ["git status"],
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "git reset --hard throws away work.",
+    match = ["git reset --hard HEAD~1"],
+    not_match = ["git reset --soft HEAD~1"],
+)
+
+prefix_rule(
+    pattern = ["git", "clean"],
+    decision = "forbidden",
+    justification = "git clean deletes untracked files.",
+    match = ["git clean -fd"],
+)
+
+prefix_rule(
+    pattern = ["git", "branch", "-D"],
+    decision = "forbidden",
+    justification = "Do not force-delete branches.",
+    match = ["git branch -D old"],
+    not_match = ["git branch -d merged"],
+)
+
+prefix_rule(
+    pattern = ["rm", ["-rf", "-fr", "-Rf"]],
+    decision = "forbidden",
+    justification = "Delete named files instead, or ask the user.",
+    match = ["rm -rf build", "rm -fr out"],
+    not_match = ["rm build/old.o"],
+)
+
+prefix_rule(
+    pattern = ["rm", ["-r", "-R", "-fR", "--recursive"]],
+    decision = "prompt",
+    justification = "Ask before deleting a folder.",
+    match = ["rm -r build", "rm -fR out"],
+    not_match = ["rm build/old.o"],
+)
+
+prefix_rule(
+    pattern = ["git", ["commit", "merge", "rebase"]],
+    decision = "prompt",
+    justification = "Ask before changing history on the branch.",
+    match = ["git commit -m 'x'", "git merge main", "git rebase main"],
+    not_match = ["git log"],
+)

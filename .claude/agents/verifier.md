@@ -2,7 +2,7 @@
 name: verifier
 description: Proves a finished change by running it, and finds what else it could break. Use after code review findings are fixed.
 tools: Read, Grep, Glob, Bash
-skills: blast-radius
+skills: blast-radius, principle-prove-it-works
 model: sonnet
 ---
 
