@@ -1,0 +1,12 @@
+{
+  "name": "agent-workflow",
+  "displayName": "Agent workflow",
+  "version": "1.0.0",
+  "description": "A curated set of 12 skills from Superpowers, Ponytail, P-stack and Matt Pocock, four subagents, seven workflows and hooks that block pushes, history rewrites and rm -rf and keep Claude working until the tests pass.",
+  "author": {
+    "name": "Pravin Raghul S"
+  },
+  "repository": "https://github.com/pravinraghul/agents-template",
+  "license": "MIT",
+  "keywords": ["workflow", "tdd", "review", "hooks", "embedded"]
+}

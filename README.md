@@ -1,73 +1,129 @@
 # agents-template
 
-A Claude Code setup for building, reviewing, testing and documenting code with slash commands. It works for a new project and for an existing codebase. Each skill loads only when its step starts, which keeps token use low.
+A Claude Code plugin, `agent-workflow`, that installs a curated skills workflow into any workspace: 12 skills from Superpowers, Ponytail, P-stack and Matt Pocock, four subagents, seven workflows, and hooks that block pushes, history rewrites and `rm -rf` and keep Claude working until the tests pass. You don't need the full packs.
 
-## Start
+The workflow skill and the `CLAUDE.md` template are soft rules: Claude reads them and usually follows them. The hooks, the deny rules and the git hooks are hard blocks: they refuse the action whatever Claude decides.
 
-You need Claude Code 2.1.295 or later and Python 3.9 or later.
+## Install
+
+In Claude Code (2.1.275 or later), run:
+
+```
+/plugin install agent-workflow --marketplace pravinraghul/agents-template
+```
+
+Or in two steps, on any version with plugins:
+
+```
+/plugin marketplace add pravinraghul/agents-template
+/plugin install agent-workflow@agents-template
+```
+
+The hooks need Python 3.9 or later. Then, optionally, add the files a plugin can't carry to a project:
 
 ```
 git clone https://github.com/pravinraghul/agents-template.git
-cd agents-template
-claude
+agents-template/scripts/setup-project.sh /path/to/your/project
 ```
 
-- Accept the folder trust question. Claude Code runs the do-not-read hook only in a trusted folder.
-- Type one of the commands below.
-- To use the setup in another project, copy `.claude/` and `CLAUDE.md` there. If that project already has either one, merge them by hand.
-- Fill in "Project facts" in `CLAUDE.md`.
+It adds `CLAUDE.md`, `PROGRESS.md`, `HANDOFF.md`, `docs/plans/`, `.claude/settings.json` with the deny and ask rules, the git hooks and a `run_tests.sh` placeholder. It keeps any file the project already has and lists it so you can merge by hand. Put your test command in `run_tests.sh`, for example `make test` or `robot tests/`. Until you do, it fails on purpose, so Claude and the pre-commit hook ask for it.
 
-## Commands
+## What's in the plugin
 
-| You want to | Command | Result |
+| Part | Where | What it does |
 | --- | --- | --- |
-| Add a feature, fix a bug or write test scripts | `/build-feature <task>` | tested, reviewed code |
-| Find problems and code you do not need | `/review-codebase [folder]` | numbered findings, checked in a temporary copy |
-| See if code and tests match the requirements | `/check-requirements [file]` | table of met, not met and untested requirements |
-| Plan system tests, or find the missing ones | `/plan-tests [feature or file]` | plan in `docs/test-plans/` |
-| Find the causes behind a failed test run | `/triage-failures [log]` | failures grouped by cause, with bug report text |
-| Document an existing codebase | `/document-codebase [folder]` | README, architecture and reference pages |
-| Write one report, procedure, bug report or note | `/write-document <what>` | document checked against the code and logs |
+| 12 copied skills | `skills/` | the jobs in the table below |
+| `workflow` skill | `skills/workflow/` | picks one of the seven workflows at the start of a task |
+| 4 subagents | `agents/` | `mapper`, `implementer`, `tester`, `reviewer` |
+| 3 hooks | `hooks/` | block destructive commands, run the tests on Stop, repeat five rules on every prompt |
+| Project templates | `templates/` | copied into a project by `scripts/setup-project.sh` |
 
-For an existing codebase, start with `/document-codebase`, then `/review-codebase` and `/check-requirements`. Fix the findings you choose with `/build-feature`.
+Claude Code shows them under the plugin's name, for example `/agent-workflow:brainstorming` and `agent-workflow:reviewer`. If you also use the full Superpowers, Ponytail or P-stack plugins, turn them off in projects that use this one, because their startup instructions compete with this workflow.
 
-- Only `/build-feature` can start by itself. The other six use no tokens until you type them.
-- `/check-requirements` and `/triage-failures` run in a separate context on the Sonnet model, so long files and logs stay out of your conversation.
-- Claude Code already has commands for other jobs: `/code-review` and `/simplify` for a change, `/security-review`, `/plan`, and `/ship` for commits and pull requests. This repository does not repeat them.
+## Which skill for which job
 
-## How `/build-feature` works
+Superpowers is the base workflow. Ponytail keeps each change small and reviews it. P-stack shows what a change could break and proves it works. Matt Pocock's `wizard` turns manual bench steps into a script.
 
-| Step | Runs | Source |
+| Job | Skill | Pack | Why this one |
+| --- | --- | --- | --- |
+| Agree the design | `brainstorming` | Superpowers | agrees the design with you and waits for your approval |
+| Break work into tasks | `writing-plans` | Superpowers | each task gets its files, its test and its commands |
+| Write the failing test first | `test-driven-development` | Superpowers | refuses code before a test has failed |
+| Find a bug's cause | `systematic-debugging` | Superpowers | cause before any fix |
+| Check before calling it done | `verification-before-completion` | Superpowers | no claim without a command's output |
+| Make the smallest change | `ponytail` | Ponytail | cuts extra layers and unrequested features |
+| Review one change | `ponytail-review` | Ponytail | found a real bug in both benchmark tasks |
+| See what a change could break | `blast-radius` | P-stack | finds callers beyond the diff and runs code to prove the key fact |
+| Prove a test or result is real | `principle-prove-it-works` | P-stack | checks the real output, not a proxy |
+| Structure a spec, plan or README | `technical-writing` | P-stack | reader first, one idea per section |
+| Cut filler from documents | `unslop` | P-stack | removes vague and padded wording |
+| Script manual bench steps | `wizard` | Matt Pocock | a step-by-step bash script for flashing a board or wiring a setup |
+
+In the benchmark, Superpowers was fastest on the GPIO task, Ponytail's review caught a real bug in both tasks, and P-stack was slower but found and proved the key risk.
+
+## Workflows
+
+The `workflow` skill gives Claude these chains and the subagent for each step.
+
+1. **New feature or test suite:** brainstorming → writing-plans → `implementer` per task (test-driven-development and ponytail; wizard for bench steps) → `reviewer` → verification-before-completion.
+2. **Existing repo, add a feature:** `mapper` (map and blast-radius) → green baseline with `./run_tests.sh` → brainstorming → writing-plans → `implementer` per task → full suite again: nothing that passed may fail → `reviewer`.
+3. **Bug or failing test:** systematic-debugging (wizard for a bench repro) → failing repro test → ponytail fix → blast-radius on callers → `reviewer` → verification-before-completion.
+4. **Tests for old code:** `mapper` (risky paths first) → writing-plans (one task per behaviour) → `tester` per task (test-driven-development, principle-prove-it-works, wizard) → technical-writing and unslop for the test spec → `reviewer`.
+5. **Refactor or cleanup:** green baseline → `mapper` (blast-radius) → writing-plans (green after each step) → `implementer` per step with ponytail → `reviewer` → verification-before-completion.
+6. **Test spec, plan, report or README:** brainstorming (reader and need) → technical-writing → unslop → check each claim against the code and logs.
+7. **Reviewing a colleague's change:** blast-radius → ponytail-review → principle-prove-it-works.
+
+## Subagents
+
+| Agent | Model | Can edit | Job |
+| --- | --- | --- | --- |
+| `mapper` | Haiku | no | maps modules, build, tests and entry points; runs blast-radius |
+| `implementer` | Sonnet (Haiku for copy-a-pattern tasks) | code and tests | one plan task, test first, smallest change |
+| `tester` | Haiku | tests only (by instruction) | writes tests and proves each one fails when its behaviour breaks |
+| `reviewer` | Sonnet (Opus for risky changes) | no | ponytail-review, principle-prove-it-works and verification-before-completion; returns pass or fail |
+
+The main session holds the plan and the results: one fresh `implementer` per task, then `reviewer`, then the next task. The agents start without your conversation, so they judge the work and not the explanation. `mapper` and `reviewer` have no Edit or Write tool, so the reviewer can't quietly fix what it was asked to judge; they still have Bash to run tests, behind the same hooks. "Tests only" is a soft rule in the tester's instructions.
+
+## What stops the agent
+
+| Block | Comes from | What it does |
 | --- | --- | --- |
-| 1. Analyse the feature | skill `brainstorming` | Superpowers |
-| 2. Write the test first | skill `test-driven-development` | Superpowers |
-| 3. Write the minimum code | skill `ponytail` | Ponytail |
-| 4. Debug an unexpected failure | skill `systematic-debugging` | Superpowers |
-| 5. Review the code | agent `code-reviewer` with `ponytail-review` | Ponytail |
-| 6. Verify the change | agent `verifier` with `blast-radius` | P-stack |
-| 7. Write the document | agent `doc-writer` with `technical-writing` and `unslop` | P-stack |
-| 8. Review the document | agent `doc-reviewer` | this repository |
+| `hooks/block_destructive.py` (PreToolUse) | plugin | exits with code 2 for `git push`, `git reset --hard`, `git clean -f`, force-deleting a branch, history rewrites and `rm -rf`, also in forms such as `git -C dir push`, `bash -c "git push"`, `xargs rm -r -f` or `Remove-Item -Recurse -Force` |
+| `hooks/require_tests.py` (Stop) | plugin | runs `./run_tests.sh` when Claude tries to finish with files changed since the tests last passed, and sends it back to work if they fail. It lets the second stop through, so it never loops, and does nothing in a project without `run_tests.sh`. |
+| `hooks/rules-reminder.md` (UserPromptSubmit) | plugin | adds the five key rules to every prompt, so they survive long sessions |
+| `permissions.deny` and `ask` in `.claude/settings.json` | setup script | refuses push, `reset --hard`, `clean`, `branch -D` and `rm -rf`; asks before commit, merge, rebase and switching to `main`. The plugin manifest has no place for permission rules, so these come from the template. |
+| `.githooks/pre-commit` | setup script | refuses a commit when `./run_tests.sh` fails |
+| `.githooks/pre-push` | setup script | refuses every push, as a last guard. You push yourself with `ALLOW_PUSH=1 git push`; `--no-verify` also skips it, which is why the hook and deny rules refuse every `git push` from Claude. |
 
-Small changes skip step 1. Steps 4, 7 and 8 run only when they are needed. The agents start without your conversation, so they judge the work and not the explanation. They use the Sonnet model to save cost. Change `model:` in `.claude/agents/` to use another one.
+Limits:
 
-## Block files and folders
+- The plugin's hooks run in every project where the plugin is on.
+- The PreToolUse hook splits the command into words and follows `bash -c` and `eval`, but a script that pushes or deletes by itself is not caught.
+- The Stop hook runs the tests after any turn that changed files since they last passed, so keep `run_tests.sh` to the fast tests.
+- Hooks enforce outcomes. They can't make Claude brainstorm or plan; your design approvals stay the real check.
+- Protect `main` on the server too, so nothing reaches it without a reviewed pull request.
 
-Add one path per line to `.claude/do-not-read.txt`. The list is empty, so nothing is blocked now. The file shows the formats.
+## Short sessions with state on disk
 
-- The hook covers the Read, Grep and Glob tools and paths written in shell commands. A script that opens a listed file by itself is not caught.
-- If the hook cannot run, for example because Python is missing, Claude Code blocks all reads and shell commands until you fix it.
-- For secrets, also add a `Read(...)` rule under `permissions.deny` in `.claude/settings.json`, or keep the files outside the project.
+The chat is temporary; files hold the state.
 
-Run the hook's tests with `python3 -m pytest tests`. They need pytest.
+- `docs/plans/`: plans from `writing-plans`, one numbered task list per file. The workflow skill moves the skill's own `docs/superpowers/` paths here.
+- `PROGRESS.md`: one line per task with its status, commit and test result.
+- `HANDOFF.md`: at most 20 lines on what was done, what is next and what to watch for.
 
-## If you also use the full plugins
-
-Turn off the Superpowers, Ponytail and P-stack plugins in projects that use this setup. They add their own startup instructions, which compete with `/build-feature`.
+Start each plan task in a fresh session with `/clear`. The `CLAUDE.md` template tells Claude to read `PROGRESS.md` and `HANDOFF.md` first.
 
 ## Copied skills
 
-The copied skills are unchanged and MIT licensed. The licence texts are in `.claude/third-party-licenses/`.
+The skill folders are copied as they are in each source repository, and every pack is MIT licensed. The licence texts and the source commit of each pack are in `third-party-licenses/`.
 
-- [Superpowers](https://github.com/obra/superpowers) 7.1.0: `brainstorming`, `test-driven-development`, `systematic-debugging`
-- [Ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0: `ponytail`, `ponytail-review`, `ponytail-audit`
-- [P-stack for Claude Code](https://github.com/michael-denyer/pstack-claude) 1.0.1, a port of Lauren Tan's P-stack: `blast-radius`, `technical-writing`, `unslop`
+- [Superpowers](https://github.com/obra/superpowers) 7.1.0 by Jesse Vincent: `brainstorming`, `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`
+- [Ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0 by DietrichGebert: `ponytail`, `ponytail-review`
+- [pstack-claude](https://github.com/michael-denyer/pstack-claude) 1.0.2 by Michael Denyer: `blast-radius`, `principle-prove-it-works`, `technical-writing`, `unslop`. This is a Claude Code port of Lauren Tan's P-stack, whose original is in [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack). The port's text differs a little from the original: it drops the setting that lets a skill start only when you name it (on Claude Code that setting stops agents from loading the skill), adds one sentence to `blast-radius` and three short paragraphs to `principle-prove-it-works`.
+- [Matt Pocock skills](https://github.com/mattpocock/skills) 1.3.2: `wizard`
+
+The `workflow` skill is this repository's own. Left out on purpose: the rest of each pack. Superpowers' `subagent-driven-development` and `finishing-a-development-branch` are out too: the first runs its own implementer and reviewer prompts and does not stop between tasks, which clashes with the subagents and approval points here; and the second offers to push or merge, which the hooks block. GStack's `careful` is out because the hooks block the same commands for real, and `plan-eng-review` and `pr` to keep the set small.
+
+## Tests
+
+`python3 -m pytest tests` (needs pytest) checks both hooks with sample input, the git hooks, the setup script, the manifests, and that the plugin holds exactly the chosen skills and agents. `claude plugin validate .` checks the plugin and marketplace files.

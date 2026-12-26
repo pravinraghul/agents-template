@@ -1,0 +1,13 @@
+{
+  "name": "agents-template",
+  "owner": {
+    "name": "Pravin Raghul S"
+  },
+  "plugins": [
+    {
+      "name": "agent-workflow",
+      "source": "./",
+      "description": "Curated skills, subagents, workflows and safety hooks for Claude Code."
+    }
+  ]
+}

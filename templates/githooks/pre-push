@@ -1,0 +1,7 @@
+#!/bin/sh
+# Refuse every push, so an agent that gets past the other blocks still cannot push.
+# When you push yourself, run: ALLOW_PUSH=1 git push
+if [ "$ALLOW_PUSH" != "1" ]; then
+  echo "pre-push: pushing is refused. To push yourself, run: ALLOW_PUSH=1 git push" >&2
+  exit 1
+fi

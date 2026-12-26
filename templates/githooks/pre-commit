@@ -1,0 +1,8 @@
+#!/bin/sh
+# Refuse the commit when ./run_tests.sh fails. Skip once with: git commit --no-verify
+cd "$(dirname "$0")/.." || exit 1
+[ -f run_tests.sh ] || exit 0
+if ! sh run_tests.sh; then
+  echo "pre-commit: ./run_tests.sh failed, so the commit was refused." >&2
+  exit 1
+fi
