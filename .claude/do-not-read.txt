@@ -1,8 +1,0 @@
-# Files and folders that Claude must not read. One per line.
-# The list is empty now, so nothing is blocked.
-#
-# Examples (remove the "# " to use one):
-# private/          a folder with this name, anywhere in the project
-# docs/internal/    this one folder, from the project root
-# *.pem             every file with this ending
-# /srv/lab/keys/    a folder outside the project

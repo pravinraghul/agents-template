@@ -1,8 +1,8 @@
 # agents-template
 
-A ready-to-copy agent setup for Claude Code and Codex. It gives both tools the same small set of skills and the same workflows, and it adds hard blocks so an agent cannot push, rewrite history, delete files in bulk or finish with failing tests.
+A ready-to-copy agent setup for Claude Code and Codex. Both tools get the same 12 skills and the same seven workflows, plus hard blocks so an agent cannot push, rewrite history, delete files in bulk or finish with failing tests.
 
-The rules files (`CLAUDE.md`, `AGENTS.md`) are soft rules: the agent reads them and usually follows them. The hooks, permissions, Codex rules and git hooks are hard blocks: they refuse the action whatever the agent decides.
+`CLAUDE.md` and `AGENTS.md` are soft rules: the agent reads them and usually follows them. The hooks, permissions, Codex rules and git hooks are hard blocks: they refuse the action whatever the agent decides.
 
 ## Install
 
@@ -43,7 +43,6 @@ Superpowers is the base workflow. Ponytail keeps each change small and reviews i
 | Check before calling it done | `verification-before-completion` | Superpowers | no claim without a command's output |
 | Make the smallest change | `ponytail` | Ponytail | cuts extra layers and unrequested features |
 | Review one change | `ponytail-review` | Ponytail | found a real bug in both benchmark tasks |
-| Review a whole codebase | `ponytail-audit` | Ponytail | duplication, dead code and shortcuts |
 | See what a change could break | `blast-radius` | P-stack | finds callers beyond the diff and runs code to prove the key fact |
 | Prove a test or result is real | `principle-prove-it-works` | P-stack | checks the real output, not a proxy |
 | Structure a spec, plan or README | `technical-writing` | P-stack | reader first, one idea per section |
@@ -52,7 +51,28 @@ Superpowers is the base workflow. Ponytail keeps each change small and reviews i
 
 In the benchmark, Superpowers was fastest on the GPIO task, Ponytail's review caught a real bug in both tasks, and P-stack was slower but found and proved the key risk.
 
-The seven workflows (new feature, existing repo, bug, tests for old code, refactor, documents, reviewing a colleague's change) are in `CLAUDE.md`, mapped to Claude Code commands and agents, and in `AGENTS.md` for Codex.
+### Workflows
+
+1. **New feature or test suite:** brainstorming → writing-plans → test-driven-development with ponytail, one task at a time → ponytail-review and principle-prove-it-works → verification-before-completion.
+2. **Existing repo, add a feature:** map the repo → blast-radius on the area → green baseline with `./run_tests.sh` → workflow 1 → full suite again: nothing that passed may fail.
+3. **Bug or failing test:** systematic-debugging (wizard for a bench repro) → failing repro test → ponytail fix → blast-radius on callers → ponytail-review → verification-before-completion.
+4. **Tests for old code:** map the code → blast-radius (risky paths first) → writing-plans (one task per behaviour) → test-driven-development with principle-prove-it-works → technical-writing and unslop for the test spec → ponytail-review.
+5. **Refactor or cleanup:** green baseline → blast-radius → writing-plans (green after each step) → ponytail → ponytail-review → verification-before-completion.
+6. **Test spec, plan, report or README:** brainstorming (reader and need) → technical-writing → unslop → check each claim.
+7. **Reviewing a colleague's change:** blast-radius → ponytail-review → principle-prove-it-works.
+
+`CLAUDE.md` gives each step to a subagent where one fits. `AGENTS.md` has the same chains for Codex.
+
+## Subagents (Claude Code)
+
+| Agent | Model | Can edit | Job |
+| --- | --- | --- | --- |
+| `mapper` | Haiku | no | maps modules, build, tests and entry points; runs blast-radius |
+| `implementer` | Sonnet (Haiku for copy-a-pattern tasks) | code and tests | one plan task, test first, smallest change |
+| `tester` | Haiku | tests only (by instruction) | writes tests and proves each one fails when its behaviour breaks |
+| `reviewer` | Sonnet (Opus for risky changes) | no | ponytail-review, principle-prove-it-works and verification-before-completion; returns pass or fail |
+
+The main session holds the plan and the results: one fresh `implementer` per task, then `reviewer`, then the next task. The agents start without your conversation, so they judge the work and not the explanation. `mapper` and `reviewer` have no Edit or Write tool, so the reviewer cannot quietly fix what it was asked to judge; they still have Bash to run tests, behind the same hooks. "Tests only" is a soft rule in the tester's instructions. Codex has no subagent files, so `AGENTS.md` runs one `codex exec` per task instead.
 
 ## What stops the agent
 
@@ -86,69 +106,17 @@ The chat is temporary; files hold the state.
 
 Start each plan task in a fresh session (`/clear` in Claude Code, a new Codex session). The rules files tell the agent to read `PROGRESS.md` and `HANDOFF.md` first.
 
-## Claude Code commands
-
-| You want to | Command | Result |
-| --- | --- | --- |
-| Add a feature, fix a bug or write test scripts | `/build-feature <task>` | tested, reviewed code |
-| Find problems and code you do not need | `/review-codebase [folder]` | numbered findings, checked in a temporary copy |
-| See if code and tests match the requirements | `/check-requirements [file]` | table of met, not met and untested requirements |
-| Plan system tests, or find the missing ones | `/plan-tests [feature or file]` | plan in `docs/test-plans/` |
-| Find the causes behind a failed test run | `/triage-failures [log]` | failures grouped by cause, with bug report text |
-| Document an existing codebase | `/document-codebase [folder]` | README, architecture and reference pages |
-| Write one report, procedure, bug report or note | `/write-document <what>` | document checked against the code and logs |
-
-Only `/build-feature` can start by itself. The skills load by name only, so their full text costs tokens only when a step uses them.
-
-### How `/build-feature` works
-
-| Step | Runs | Source |
-| --- | --- | --- |
-| 1. Analyse the feature | skill `brainstorming` | Superpowers |
-| 2. Plan the tasks, when there are several | skill `writing-plans`, then agent `implementer` per task | Superpowers |
-| 3. Write the test first | skill `test-driven-development` (`wizard` for bench steps) | Superpowers |
-| 4. Write the minimum code | skill `ponytail` | Ponytail |
-| 5. Debug an unexpected failure | skill `systematic-debugging` | Superpowers |
-| 6. Review the code | agent `code-reviewer` with `ponytail-review` | Ponytail |
-| 7. Verify the change | agent `verifier` with `blast-radius` | P-stack |
-| 8. Write the document | agent `doc-writer` with `technical-writing` and `unslop` | P-stack |
-| 9. Review the document | agent `doc-reviewer` | this repository |
-
-It ends with `verification-before-completion` and updates `PROGRESS.md` and `HANDOFF.md`.
-
-### Agents
-
-| Agent | Model | Can edit | Job |
-| --- | --- | --- | --- |
-| `mapper` | Haiku | no | maps modules, build, tests and entry points; runs blast-radius |
-| `implementer` | Sonnet (Haiku for copy-a-pattern tasks) | code and tests | one plan task, test first, smallest change |
-| `tester` | Haiku | tests only (by instruction) | writes tests and proves each one fails when its behaviour breaks |
-| `code-reviewer` | Sonnet | no | ponytail-review against the acceptance criteria |
-| `verifier` | Sonnet | no | runs the change, breaks it in a copy, checks blast radius |
-| `doc-writer` | Sonnet | documents only (by instruction) | writes the document from code and logs |
-| `doc-reviewer` | Sonnet | no | checks every claim in a document |
-
-The agents start without your conversation, so they judge the work and not the explanation. The read-only agents have no Edit or Write tool, so a reviewer cannot quietly fix what it was asked to judge. "Tests only" and "documents only" are soft rules in each agent's instructions, and the read-only agents still have Bash to run tests, behind the same hooks. Change `model:` in `.claude/agents/` to use another model.
-
-## Block files and folders
-
-Add one path per line to `.claude/do-not-read.txt`. The list is empty, so nothing is blocked now. The file shows the formats.
-
-- The hook covers the Read, Grep and Glob tools and paths written in shell commands. A script that opens a listed file by itself is not caught.
-- If the hook cannot run, for example because Python is missing, Claude Code blocks all reads and shell commands until you fix it.
-- For secrets, also add a `Read(...)` rule under `permissions.deny` in `.claude/settings.json`, or keep the files outside the project.
-
 ## Copied skills
 
-The skills are copied unchanged, and every pack is MIT licensed. `.claude/skills/` and `.agents/skills/` hold the same copies. The licence texts and the source commit of each pack are in `.claude/third-party-licenses/` and `.agents/third-party-licenses/`.
+The skill folders are copied as they are in each source repository, and every pack is MIT licensed. `.claude/skills/` and `.agents/skills/` hold the same copies. The licence texts and the source commit of each pack are in `.claude/third-party-licenses/` and `.agents/third-party-licenses/`.
 
-- [Superpowers](https://github.com/obra/superpowers) 7.1.0: `brainstorming`, `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`
-- [Ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0: `ponytail`, `ponytail-review`, `ponytail-audit`
-- [P-stack for Claude Code](https://github.com/michael-denyer/pstack-claude) 1.0.2, a port of Lauren Tan's P-stack: `blast-radius`, `principle-prove-it-works`, `technical-writing`, `unslop`
+- [Superpowers](https://github.com/obra/superpowers) 7.1.0 by Jesse Vincent: `brainstorming`, `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`
+- [Ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0 by DietrichGebert: `ponytail`, `ponytail-review`
+- [pstack-claude](https://github.com/michael-denyer/pstack-claude) 1.0.2 by Michael Denyer: `blast-radius`, `principle-prove-it-works`, `technical-writing`, `unslop`. This is a Claude Code port of Lauren Tan's P-stack, whose original is in [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack). The port's text differs a little from the original: it drops the setting that lets a skill start only when you name it (on Claude Code that setting stops agents from loading the skill), adds one sentence to `blast-radius` and three short paragraphs to `principle-prove-it-works`.
 - [Matt Pocock skills](https://github.com/mattpocock/skills) 1.3.2: `wizard`
 
-Left out on purpose: GStack's `careful`, because the hooks block the same commands for real; GStack's `plan-eng-review` and Matt Pocock's `pr`, to keep the set small.
+Left out on purpose: the rest of each pack. Superpowers' `subagent-driven-development` and `finishing-a-development-branch` are out too: the first runs its own implementer and reviewer prompts and does not stop between tasks, which clashes with the subagents and approval points here, and the second offers to push or merge, which the hooks block. GStack's `careful` is out because the hooks block the same commands for real, and `plan-eng-review` and `pr` to keep the set small.
 
 ## Tests
 
-`python3 -m pytest tests` (needs pytest) checks the do-not-read hook, the destructive-command hook, the Stop hook, the git hooks, the Codex config and rules, the install script, and that both skill folders hold the same copies.
+`python3 -m pytest tests` (needs pytest and Python 3.11) checks the destructive-command hook, the Stop hook, the git hooks, the Codex config and rules, the install script, and that both skill folders hold the same copies.

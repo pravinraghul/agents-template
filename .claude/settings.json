@@ -17,34 +17,8 @@
       "Bash(git switch main:*)"
     ]
   },
-  "skillOverrides": {
-    "brainstorming": "name-only",
-    "writing-plans": "name-only",
-    "test-driven-development": "name-only",
-    "systematic-debugging": "name-only",
-    "verification-before-completion": "name-only",
-    "ponytail": "name-only",
-    "ponytail-review": "name-only",
-    "ponytail-audit": "name-only",
-    "blast-radius": "name-only",
-    "principle-prove-it-works": "name-only",
-    "technical-writing": "name-only",
-    "unslop": "name-only",
-    "wizard": "name-only"
-  },
   "hooks": {
     "PreToolUse": [
-      {
-        "matcher": "Read|Grep|Glob|Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/do_not_read.py\" || python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/do_not_read.py\"",
-            "timeout": 20,
-            "onFailure": "block"
-          }
-        ]
-      },
       {
         "matcher": "Bash|PowerShell",
         "hooks": [

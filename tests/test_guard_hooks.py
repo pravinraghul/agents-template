@@ -321,13 +321,13 @@ def test_install_in_a_subfolder_points_git_at_its_hooks(project):
 
 
 EXPECTED_SKILLS = {"brainstorming", "writing-plans", "test-driven-development", "systematic-debugging",
-                   "verification-before-completion", "ponytail", "ponytail-review", "ponytail-audit",
+                   "verification-before-completion", "ponytail", "ponytail-review",
                    "blast-radius", "principle-prove-it-works", "technical-writing", "unslop", "wizard"}
 
 
 def test_both_trees_hold_exactly_the_chosen_skills():
     assert {p.name for p in (REPO / ".agents/skills").iterdir()} == EXPECTED_SKILLS
-    assert EXPECTED_SKILLS <= {p.name for p in (REPO / ".claude/skills").iterdir()}
+    assert {p.name for p in (REPO / ".claude/skills").iterdir()} == EXPECTED_SKILLS
 
 
 def test_every_skill_and_agent_named_in_the_rules_files_exists():
@@ -339,8 +339,9 @@ def test_every_skill_and_agent_named_in_the_rules_files_exists():
         assert table == EXPECTED_SKILLS, name
         for skill in table:
             assert (REPO / tree / skill / "SKILL.md").exists()
-    for agent in re.findall(r"agent `([\w-]+)`", (REPO / ".claude/skills/build-feature/SKILL.md").read_text()):
-        assert agent in agents
+    assert agents == {"mapper", "implementer", "tester", "reviewer"}
+    named = set(re.findall(r"`(mapper|implementer|tester|reviewer|[a-z]+-?[a-z]*er)`", (REPO / "CLAUDE.md").read_text()))
+    assert named <= agents, named - agents
 
 
 def test_stop_skips_the_tests_when_nothing_changed_since_they_passed(project):
