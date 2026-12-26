@@ -6,7 +6,7 @@
   "author": {
     "name": "Pravin Raghul S"
   },
-  "repository": "https://github.com/pravinraghul/agents-template",
+  "repository": "https://github.com/pravinraghul/agent-workflow",
   "license": "MIT",
   "keywords": ["workflow", "tdd", "review", "hooks", "embedded"]
 }
