@@ -35,10 +35,6 @@ At the start of every session, read `PROGRESS.md` and `HANDOFF.md` before doing 
 | Cut filler from documents | `unslop` | P-stack |
 | Script manual bench steps | `wizard` | Matt Pocock |
 
-## Agents
-
-`mapper` (Haiku, read-only) maps code and runs blast-radius. `implementer` (Sonnet) does one plan task. `tester` (Haiku) writes and proves tests. `code-reviewer` and `verifier` (Sonnet, read-only) review and prove a change. `doc-writer` and `doc-reviewer` handle documents. Give an agent only the task, the files and the test command.
-
 ## Pick the workflow
 
 1. **New feature or test suite:** `/build-feature` → brainstorming → writing-plans → test-driven-development + ponytail (`implementer` per task) → `code-reviewer` → `verifier` → verification-before-completion.

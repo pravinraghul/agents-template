@@ -52,17 +52,7 @@ Superpowers is the base workflow. Ponytail keeps each change small and reviews i
 
 In the benchmark, Superpowers was fastest on the GPIO task, Ponytail's review caught a real bug in both tasks, and P-stack was slower but found and proved the key risk.
 
-### Workflows
-
-1. **New feature or test suite:** brainstorming → writing-plans → test-driven-development with ponytail, one task at a time → principle-prove-it-works → ponytail-review → verification-before-completion.
-2. **Existing repo, add a feature:** map the repo → blast-radius on the area → green baseline with `./run_tests.sh` → workflow 1 → full suite again: nothing that passed may fail.
-3. **Bug or failing test:** systematic-debugging (wizard for a bench repro) → failing repro test → ponytail fix → blast-radius on callers → ponytail-review → verification-before-completion.
-4. **Tests for old code:** map the code → blast-radius (risky paths first) → writing-plans (one task per behaviour) → test-driven-development with principle-prove-it-works → technical-writing and unslop for the test spec → ponytail-review.
-5. **Refactor or cleanup:** green baseline → ponytail-audit → blast-radius → writing-plans (green after each step) → ponytail → ponytail-review → verification-before-completion.
-6. **Test spec, plan, report or README:** brainstorming (reader and need) → technical-writing → unslop → check each claim.
-7. **Reviewing a colleague's change:** blast-radius → ponytail-review → principle-prove-it-works.
-
-`CLAUDE.md` maps each step to a Claude Code command or agent. `AGENTS.md` has the same chains for Codex.
+The seven workflows (new feature, existing repo, bug, tests for old code, refactor, documents, reviewing a colleague's change) are in `CLAUDE.md`, mapped to Claude Code commands and agents, and in `AGENTS.md` for Codex.
 
 ## What stops the agent
 
@@ -120,7 +110,7 @@ Only `/build-feature` can start by itself. The skills load by name only, so thei
 | 4. Write the minimum code | skill `ponytail` | Ponytail |
 | 5. Debug an unexpected failure | skill `systematic-debugging` | Superpowers |
 | 6. Review the code | agent `code-reviewer` with `ponytail-review` | Ponytail |
-| 7. Verify the change | agent `verifier` with `blast-radius` and `principle-prove-it-works` | P-stack |
+| 7. Verify the change | agent `verifier` with `blast-radius` | P-stack |
 | 8. Write the document | agent `doc-writer` with `technical-writing` and `unslop` | P-stack |
 | 9. Review the document | agent `doc-reviewer` | this repository |
 
