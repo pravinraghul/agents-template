@@ -19,14 +19,6 @@ Or in two steps, on any version with plugins:
 /plugin install agent-workflow@pravinraghul
 ```
 
-If you added this marketplace before the repository was renamed, it is registered as `agents-template`. Remove it and add it again:
-
-```
-/plugin marketplace remove agents-template
-/plugin marketplace add pravinraghul/agent-workflow
-/plugin install agent-workflow@pravinraghul
-```
-
 The hooks need Python 3.9 or later. Then, optionally, add the files a plugin can't carry to a project:
 
 ```
