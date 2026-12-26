@@ -1,4 +1,4 @@
-# agents-template
+# agent-workflow
 
 A Claude Code plugin, `agent-workflow`, that installs a curated skills workflow into any workspace: 12 skills from Superpowers, Ponytail, P-stack and Matt Pocock, four subagents, seven workflows, and hooks that block pushes, history rewrites and `rm -rf` and keep Claude working until the tests pass. You don't need the full packs.
 
@@ -9,21 +9,29 @@ The workflow skill and the `CLAUDE.md` template are soft rules: Claude reads the
 In Claude Code (2.1.275 or later), run:
 
 ```
-/plugin install agent-workflow --marketplace pravinraghul/agents-template
+/plugin install agent-workflow --marketplace pravinraghul/agent-workflow
 ```
 
 Or in two steps, on any version with plugins:
 
 ```
-/plugin marketplace add pravinraghul/agents-template
-/plugin install agent-workflow@agents-template
+/plugin marketplace add pravinraghul/agent-workflow
+/plugin install agent-workflow@pravinraghul
+```
+
+If you added this marketplace before the repository was renamed, it is registered as `agents-template`. Remove it and add it again:
+
+```
+/plugin marketplace remove agents-template
+/plugin marketplace add pravinraghul/agent-workflow
+/plugin install agent-workflow@pravinraghul
 ```
 
 The hooks need Python 3.9 or later. Then, optionally, add the files a plugin can't carry to a project:
 
 ```
-git clone https://github.com/pravinraghul/agents-template.git
-agents-template/scripts/setup-project.sh /path/to/your/project
+git clone https://github.com/pravinraghul/agent-workflow.git
+agent-workflow/scripts/setup-project.sh /path/to/your/project
 ```
 
 It adds `CLAUDE.md`, `PROGRESS.md`, `HANDOFF.md`, `docs/plans/`, `.claude/settings.json` with the deny and ask rules, the git hooks and a `run_tests.sh` placeholder. It keeps any file the project already has and lists it so you can merge by hand. Put your test command in `run_tests.sh`, for example `make test` or `robot tests/`. Until you do, it fails on purpose, so Claude and the pre-commit hook ask for it.
